@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
@@ -15,6 +15,8 @@ export default function UpdatePasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => { const p = new URLSearchParams(window.location.hash.replace(/^#/, "")); const a = p.get("access_token"); const r = p.get("refresh_token"); if (!a || !r) { if (p.get("error_code")) setError("El enlace venció o ya fue usado. Pedí uno nuevo desde “Olvidé mi contraseña”."); return; } createClient().auth.setSession({ access_token: a, refresh_token: r }).then(({ error: e }) => { if (e) setError("El enlace venció o ya fue usado. Pedí uno nuevo desde “Olvidé mi contraseña”."); window.history.replaceState(null, "", window.location.pathname); }); }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
