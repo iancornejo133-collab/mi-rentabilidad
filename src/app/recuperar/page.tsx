@@ -20,7 +20,7 @@ export default function RecoverPage() {
     const supabase = createClient();
     // Siempre se muestra el mismo mensaje: no se revela si el email existe o no.
     await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/auth/confirm?next=/actualizar-clave`,
+      redirectTo: `${window.location.origin}/actualizar-clave`,
     });
     setSent(true);
     setLoading(false);
