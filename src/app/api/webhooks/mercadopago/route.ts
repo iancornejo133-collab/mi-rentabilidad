@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       email: order.buyer_email,
       source: "PURCHASE",
       note: `Pago MP ${payment.id}`,
-      redirectTo: `${siteUrl()}/auth/confirm?next=/actualizar-clave`,
+      redirectTo: `${siteUrl()}/actualizar-clave`,
     });
 
     const { error: purchaseError } = await admin.from("purchases").insert({
