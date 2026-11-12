@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getLicensePrice } from "@/lib/settings";
+import { getLicensePrice, getListPrice } from "@/lib/settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
 import { GrantForm, PriceForm } from "./forms";
@@ -9,13 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
   const admin = createAdminClient();
-  const [users, active, suspended, revoked, purchases, price] = await Promise.all([
+  const [users, active, suspended, revoked, purchases, price, listPrice] = await Promise.all([
     admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("licenses").select("id", { count: "exact", head: true }).eq("status", "ACTIVE"),
     admin.from("licenses").select("id", { count: "exact", head: true }).eq("status", "SUSPENDED"),
     admin.from("licenses").select("id", { count: "exact", head: true }).eq("status", "REVOKED"),
     admin.from("purchases").select("amount").eq("status", "APPROVED"),
     getLicensePrice(),
+    getListPrice(),
   ]);
 
   const revenue = (purchases.data ?? []).reduce((acc, p) => acc + Number(p.amount), 0);
@@ -59,7 +60,7 @@ export default async function AdminHome() {
             <CardDescription>Se aplica a las compras nuevas. Actual: {formatMoney(price)}</CardDescription>
           </CardHeader>
           <CardContent>
-            <PriceForm current={price} />
+            <PriceForm current={price} currentList={listPrice} />
           </CardContent>
         </Card>
       </div>

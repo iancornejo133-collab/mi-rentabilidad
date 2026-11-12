@@ -57,8 +57,9 @@ export function GrantForm() {
   );
 }
 
-export function PriceForm({ current }: { current: number }) {
+export function PriceForm({ current, currentList }: { current: number; currentList: number | null }) {
   const [value, setValue] = useState(String(current));
+  const [listValue, setListValue] = useState(currentList ? String(currentList) : "");
   const [result, setResult] = useState<AdminResult | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -67,11 +68,16 @@ export function PriceForm({ current }: { current: number }) {
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        startTransition(async () => setResult(await updatePrice(Number(value.replace(/\D/g, "")))));
+        startTransition(async () =>
+          setResult(await updatePrice(Number(value.replace(/\D/g, "")), Number(listValue.replace(/\D/g, "")) || null)),
+        );
       }}
     >
       <Field label="Precio en pesos argentinos (sin decimales)" htmlFor="price">
         <Input id="price" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+      <Field label="Precio anterior tachado (opcional, dejalo vacío si no hay oferta)" htmlFor="list-price">
+        <Input id="list-price" inputMode="numeric" value={listValue} onChange={(e) => setListValue(e.target.value)} />
       </Field>
       <Button type="submit" disabled={pending}>
         Guardar precio

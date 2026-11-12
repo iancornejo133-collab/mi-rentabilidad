@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BuyForm } from "@/components/landing/buy-form";
 import { calculatePrice } from "@/lib/calc";
 import { formatMoney, formatPercent } from "@/lib/format";
-import { getLicensePrice } from "@/lib/settings";
+import { getLicensePrice, getListPrice } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,8 @@ const faqs = [
 ];
 
 export default async function HomePage() {
-  const price = await getLicensePrice();
+  const [price, listPrice] = await Promise.all([getLicensePrice(), getListPrice()]);
+  const showListPrice = listPrice !== null && listPrice > price;
   const example = calculatePrice({ fixedCostPerUnit: 10000, variablePct: 15, desiredMarginPct: 30 });
 
   return (
@@ -133,6 +134,12 @@ export default async function HomePage() {
           <Card className="border-brand-500/40">
             <CardHeader className="items-center text-center">
               <CardTitle className="text-2xl">Mi Rentabilidad</CardTitle>
+              {showListPrice && listPrice !== null && (
+                <p className="tabular text-2xl font-semibold text-muted">
+                  <span className="sr-only">Precio anterior: </span>
+                  <s>{formatMoney(listPrice).replace(",00", "")}</s>
+                </p>
+              )}
               <p className="tabular text-5xl font-extrabold text-brand-900">{formatMoney(price).replace(",00", "")}</p>
               <p className="text-sm font-semibold text-brand-500">Pago único · acceso de por vida</p>
             </CardHeader>

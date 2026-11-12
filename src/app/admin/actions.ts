@@ -80,20 +80,36 @@ export async function grantManualAccess(input: { email: string; source: "MANUAL"
   }
 }
 
-export async function updatePrice(price: number): Promise<AdminResult> {
+export async function updatePrice(price: number, listPrice?: number | null): Promise<AdminResult> {
   const session = await requireAdmin();
   const parsed = priceSchema.safeParse(price);
   if (!parsed.success) return { ok: false, error: "Ingresá un precio entero mayor a cero." };
+
+  // Precio anterior (tachado): opcional. Vacío o 0 = sin oferta.
+  let parsedList: number | null = null;
+  if (listPrice) {
+    const l = priceSchema.safeParse(listPrice);
+    if (!l.success) return { ok: false, error: "El precio anterior tiene que ser un entero mayor a cero." };
+    if (l.data <= parsed.data) return { ok: false, error: "El precio anterior tiene que ser mayor al precio actual." };
+    parsedList = l.data;
+  }
 
   const admin = createAdminClient();
   const { data: previous } = await admin.from("app_settings").select("value").eq("key", "license_price_ars").maybeSingle();
   const { error } = await admin.from("app_settings").upsert({ key: "license_price_ars", value: String(parsed.data) }, { onConflict: "key" });
   if (error) return { ok: false, error: "No se pudo guardar el precio." };
 
+  const { data: previousList } = await admin.from("app_settings").select("value").eq("key", "license_list_price_ars").maybeSingle();
+  const listResult =
+    parsedList === null
+      ? await admin.from("app_settings").delete().eq("key", "license_list_price_ars")
+      : await admin.from("app_settings").upsert({ key: "license_list_price_ars", value: String(parsedList) }, { onConflict: "key" });
+  if (listResult.error) return { ok: false, error: "Se guardó el precio, pero no el precio anterior (tachado)." };
+
   await writeAuditLog({
     actorId: session.userId,
     action: "settings.price",
-    details: { from: previous?.value ?? null, to: parsed.data },
+    details: { from: previous?.value ?? null, to: parsed.data, listFrom: previousList?.value ?? null, listTo: parsedList },
   });
   revalidatePath("/", "layout");
   return { ok: true, message: "Precio actualizado." };
