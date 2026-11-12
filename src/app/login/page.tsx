@@ -5,7 +5,8 @@ import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Ingresar" };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-5 py-10">
       <Logo className="mb-8" />
@@ -15,6 +16,12 @@ export default function LoginPage() {
           <CardDescription>Ingresá con tu email y contraseña.</CardDescription>
         </CardHeader>
         <CardContent>
+          {error === "enlace" && (
+            <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              Ese enlace ya se usó o venció. Si ya creaste tu contraseña, ingresá con ella. Si no, pedí un enlace nuevo desde
+              “Olvidé mi contraseña”.
+            </p>
+          )}
           <LoginForm />
         </CardContent>
       </Card>

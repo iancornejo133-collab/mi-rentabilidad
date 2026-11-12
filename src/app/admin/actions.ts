@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit";
-import { grantLicenseToEmail } from "@/lib/licensing";
+import { grantLicenseToEmail, InviteEmailError } from "@/lib/licensing";
 import { manualAccessSchema, priceSchema } from "@/lib/validation";
 import { siteUrl } from "@/lib/mercadopago";
 import { rateLimit } from "@/lib/rate-limit";
@@ -58,7 +58,7 @@ export async function grantManualAccess(input: { email: string; source: "MANUAL"
       source: parsed.data.source,
       note: parsed.data.note,
       actorId: session.userId,
-      redirectTo: `${siteUrl()}/auth/confirm?next=/actualizar-clave`,
+      redirectTo: `${siteUrl()}/actualizar-clave`,
     });
     revalidatePath("/admin", "layout");
     return {
@@ -69,6 +69,13 @@ export async function grantManualAccess(input: { email: string; source: "MANUAL"
     };
   } catch (err) {
     console.error("[admin] grantManualAccess:", err instanceof Error ? err.message : err);
+    if (err instanceof InviteEmailError) {
+      revalidatePath("/admin", "layout");
+      return {
+        ok: false,
+        error: "Activamos el acceso, pero no pudimos enviar el mail de invitación. Esperá unos minutos y volvé a crear el acceso para reenviarlo.",
+      };
+    }
     return { ok: false, error: "No se pudo crear el acceso. Revisá los logs." };
   }
 }

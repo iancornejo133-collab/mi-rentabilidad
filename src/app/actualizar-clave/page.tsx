@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/logo";
@@ -15,6 +16,32 @@ export default function UpdatePasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [noSession, setNoSession] = useState(false);
+
+  const EXPIRED_MESSAGE = "El enlace venció o ya fue usado. Pedí uno nuevo desde “Olvidé mi contraseña”.";
+
+  // Los enlaces de mail pasan por /auth/confirm, que deja la sesión lista. Los enlaces viejos traen la sesión en el
+  // fragmento (#access_token=...&refresh_token=...), que el cliente con PKCE no procesa solo: los tomamos acá.
+  // Si no hay sesión por ningún lado, el enlace ya se usó o venció y se lo decimos en vez de dejar un formulario que falla.
+  useEffect(() => {
+    const supabase = createClient();
+    const hash = window.location.hash.replace(/^#/, "");
+    const params = new URLSearchParams(hash);
+    const access_token = params.get("access_token");
+    const refresh_token = params.get("refresh_token");
+
+    if (access_token && refresh_token) {
+      supabase.auth.setSession({ access_token, refresh_token }).then(({ error: sessionError }) => {
+        if (sessionError) setNoSession(true);
+        window.history.replaceState(null, "", window.location.pathname);
+      });
+      return;
+    }
+
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) setNoSession(true);
+    });
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,22 +68,33 @@ export default function UpdatePasswordPage() {
           <CardDescription>Con esta contraseña vas a ingresar a Mi Rentabilidad.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="flex flex-col gap-4">
-            <Field label="Contraseña nueva" htmlFor="password" hint="Mínimo 10 caracteres.">
-              <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Field>
-            <Field label="Repetí la contraseña" htmlFor="confirm">
-              <Input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-            </Field>
-            {error && (
+          {noSession ? (
+            <div className="flex flex-col gap-4">
               <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                {error}
+                {EXPIRED_MESSAGE}
               </p>
-            )}
-            <Button type="submit" size="lg" disabled={loading}>
-              {loading ? "Guardando…" : "Guardar y entrar"}
-            </Button>
-          </form>
+              <Button asChild size="lg">
+                <Link href="/recuperar">Pedir un enlace nuevo</Link>
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={onSubmit} className="flex flex-col gap-4">
+              <Field label="Contraseña nueva" htmlFor="password" hint="Mínimo 10 caracteres.">
+                <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+              <Field label="Repetí la contraseña" htmlFor="confirm">
+                <Input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              </Field>
+              {error && (
+                <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" size="lg" disabled={loading}>
+                {loading ? "Guardando…" : "Guardar y entrar"}
+              </Button>
+            </form>
+          )}
         </CardContent>
       </Card>
     </main>
