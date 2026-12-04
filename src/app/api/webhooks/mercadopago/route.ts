@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchPayment, siteUrl, verifyWebhookSignature } from "@/lib/mercadopago";
-import { grantLicenseToEmail } from "@/lib/licensing";
+import { grantLicenseToEmail, revokePurchase } from "@/lib/licensing";
 import { writeAuditLog } from "@/lib/audit";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -53,6 +53,12 @@ export async function POST(request: Request) {
     if (!order) {
       console.warn("[mp-webhook] orden inexistente", orderId);
       return NextResponse.json({ ok: true, ignored: "orden desconocida" });
+    }
+
+    // Reembolso total o contracargo: se anula la compra y, si no queda otra paga, el acceso
+    if (payment.status === "refunded" || payment.status === "charged_back") {
+      await revokePurchase(String(payment.id), payment.status);
+      return NextResponse.json({ ok: true, status: payment.status });
     }
 
     if (payment.status !== "approved") {
