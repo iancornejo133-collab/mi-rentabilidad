@@ -7,7 +7,7 @@ type Source = "PURCHASE" | "MANUAL" | "PROMO";
 /** Busca el user_id asociado a un email (vía profiles, que se llena con un trigger). */
 export async function findUserIdByEmail(email: string): Promise<string | null> {
   const admin = createAdminClient();
-  const { data } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
+  const { data } = await admin.from("profiles").select("id").eq("email", email.trim().toLowerCase()).maybeSingle();
   return data?.id ?? null;
 }
 
@@ -98,4 +98,43 @@ export async function grantLicenseToEmail(params: {
   }
 
   return { userId, invited };
+}
+
+/**
+ * Anula una compra reembolsada o con contracargo. La licencia se revoca solo si venía de una compra
+ * y el usuario no tiene otra compra aprobada. Se puede repetir sin efectos extra (reintentos de MP).
+ */
+export async function revokePurchase(paymentId: string, reason: "refunded" | "charged_back"): Promise<void> {
+  const admin = createAdminClient();
+  const { data: purchase, error } = await admin
+    .from("purchases")
+    .update({ status: reason.toUpperCase() })
+    .eq("mp_payment_id", paymentId)
+    .select("user_id, buyer_email")
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo anular la compra: ${error.message}`);
+  if (!purchase?.user_id) return;
+
+  const { count, error: countError } = await admin
+    .from("purchases")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", purchase.user_id)
+    .eq("status", "APPROVED");
+  if (countError) throw new Error(`No se pudieron revisar las compras: ${countError.message}`);
+  if (count) return;
+
+  const { error: licenseError } = await admin
+    .from("licenses")
+    .update({ status: "REVOKED", note: `Pago MP ${paymentId}: ${reason}` })
+    .eq("user_id", purchase.user_id)
+    .eq("source", "PURCHASE");
+  if (licenseError) throw new Error(`No se pudo revocar la licencia: ${licenseError.message}`);
+
+  await writeAuditLog({
+    actorId: null,
+    action: "license.revoke.payment",
+    targetUserId: purchase.user_id,
+    targetEmail: purchase.buyer_email,
+    details: { paymentId, reason },
+  });
 }
